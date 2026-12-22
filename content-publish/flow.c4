@@ -1,0 +1,68 @@
+// flow.c4 — ورک‌فلوی انتشار محتوا (OpenBot)
+// نسخه 0.2 (موقت) · به‌روزرسانی 2026-12-22 07:15 برلین · سکوت = نگه‌داشتن
+// منبع حقیقت فلو. تفاوت کانال‌ها فقط در rules.yaml و subflows/format-channel.c4
+specification {
+  element actor
+  element step
+  element gate
+  element gateway
+  element store
+}
+model {
+  siax = actor 'Siax' { description 'فرستندهٔ محتوا در تلگرام' }
+
+  intake = step 'دریافت ورودی' {
+    description 'پیام/لینک/فایل به بات تلگرام؛ فرستادن = تأیید کل فلو. external: no'
+    metadata { external 'no'; skill 'intake-parser'; model 'haiku-5.5' }
+  }
+  fetch = step 'خواندن لینک و رفرنس' {
+    description 'متن لینک و رفرنس‌ها با scraper؛ بدون LLM اگر ممکن. external: no'
+    metadata { external 'no'; skill 'web-fetch' }
+  }
+  clean = step 'بررسی و تمیزکاری' {
+    description 'حذف تکرار، چک واقعیت با رفرنس، چک تکراری‌بودن با آرشیو، علامت تأییدنشده. external: no'
+    metadata { external 'no'; skill 'fact-check+dedupe'; model 'haiku-5.5' }
+  }
+  tone = step 'بازنویسی با لحن Siax' {
+    description 'یک متن مادر (master) طبق TONE-SOP.md. external: no'
+    metadata { external 'no'; skill 'tone-sop'; model 'haiku-5.5' }
+  }
+  media = step 'تصویر/ویدیو در صورت نیاز' {
+    description 'rules.yaml: media_needed؛ اول قالب کدی رایگان، بعد تولید AI. external: no (پولی = gate)'
+    metadata { external 'no'; skill 'template-render | image-gen' }
+  }
+  format = step 'قالب‌بندی برای همهٔ کانال‌ها' {
+    description 'یک فراخوان، خروجی JSON برای هر کانال؛ زیرفلو format-channel. external: no'
+    metadata { external 'no'; subflow 'subflows/format-channel.c4'; model 'haiku-5.5' }
+  }
+  preview = gate 'پیش‌نمایش یکجا و لمس تأیید' {
+    description 'یک پیام تلگرام با همهٔ نسخه‌ها؛ دکمه: انتشار | نگه‌دار؛ بدون پاسخ = نگه‌داشتن. external: yes'
+    metadata { external 'yes'; gate 'publish_public' }
+  }
+  publish = gateway 'درگاه انتشار (کد، بی‌توکن)' {
+    description 'فاز ۱: publish.py (کانال تلگرام و پیش‌نویس وردپرس)؛ ایجنت ارسال نمی‌کند. external: yes'
+    metadata { external 'yes'; gate 'publish_public' }
+  }
+  report = step 'گزارش' {
+    description 'لینک هر پست، خطا، توکن و هزینه؛ خلاصهٔ روزانه. external: no'
+    metadata { external 'no'; skill 'report' }
+  }
+  archive = store 'آرشیو محتوا' { description 'ورودی، متن مادر، نسخه‌ها، لینک‌ها (برای dedupe و آمار)' }
+
+  siax -> intake 'لینک / متن / فایل'
+  intake -> fetch
+  fetch -> clean
+  clean -> tone
+  tone -> media 'اگر media_needed'
+  tone -> format
+  media -> format
+  format -> preview
+  preview -> siax 'پیش‌نمایش'
+  preview -> publish 'فقط با لمس تأیید'
+  publish -> report
+  report -> archive
+  clean -> archive 'چک تکراری'
+}
+views {
+  view index { title 'انتشار محتوا v0.2 (موقت)'; include * }
+}

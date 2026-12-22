@@ -1,0 +1,27 @@
+# rules.yaml — جدول‌های تصمیم انتشار محتوا
+# نسخه 0.2 (موقت) · به‌روزرسانی 2026-12-22 07:15 برلین · سکوت = نگه‌داشتن
+channels:            # COLLECT: کدام کانال‌ها؟
+  hit: COLLECT
+  rows:
+    - {when: "input.channels == 'all' or 'tg' in input.channels", add: telegram}
+    - {when: "input.channels == 'all' or 'wp' in input.channels", add: wordpress}
+    - {when: "has_image and (all or 'ig')", add: instagram}
+    - {when: "has_image and wordpress_url and (all or 'pin')", add: pinterest}
+    - {when: "all or 'x' in input.channels", add: x}
+    - {when: "has_video and (all or 'tt')", add: tiktok, else_skip_reason: "ویدیو ندارد"}
+media_needed:        # FIRST
+  hit: FIRST
+  rows:
+    - {when: "input.media == 'none'", then: none}
+    - {when: "input has image/video", then: use_given}
+    - {when: "instagram or pinterest selected", then: template_image}   # رایگان، کدی
+    - {when: "input.media == 'ai'", then: ai_image, gate: money}       # پولی → gate
+    - {else: none}
+publish_gate:        # FIRST — جای تأیید انسانی
+  hit: FIRST
+  rows:
+    - {when: "content.flags includes 'unverified_claim'", then: wait_for_approval}
+    - {when: "cost_usd > profile.cost_cap", then: wait_for_approval}
+    - {else: wait_for_approval}
+profiles:
+  default: {mode: tap_to_publish, cost_cap: 0.10, channels: [telegram, wordpress]}   # فاز ۱

@@ -1,0 +1,20 @@
+// subflows/format-channel.c4 — قالب‌بندی هر کانال
+// نسخه 0.1 (موقت) · به‌روزرسانی 2026-11-26 19:50 UTC
+specification { element step }
+model {
+  master = step 'متن مادر + رسانه'
+  tg = step 'تلگرام' { description 'HTML, ≤4096 نویسه (کپشن عکس ≤1024), لینک منبع پایین' }
+  wp = step 'وردپرس' { description 'عنوان، slug، متا، H2ها، تصویر شاخص، دسته؛ پیش‌نویس یا انتشار' }
+  ig = step 'اینستاگرام' { description 'کپشن ≤2200، ≤30 هشتگ، تصویر 4:5 یا کاروسل/ریلز 9:16' }
+  pin = step 'پینترست' { description 'پین 2:3، عنوان ≤100، توضیح ≤500، لینک به وردپرس' }
+  x = step 'X' { description '≤280 نویسه یا رشته (thread)، لینک در آخر' }
+  tt = step 'تیک‌تاک' { description 'فقط ویدیو 9:16؛ بدون ویدیو رد با دلیل' }
+  master -> tg
+  master -> wp
+  master -> ig
+  master -> pin
+  master -> x
+  master -> tt
+  wp -> pin 'لینک مقصد'
+}
+views { view index { include * } }
